@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CaptionAI — Analytics</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080a0e;
+      --surface: #0f1318;
+      --surface2: #151a21;
+      --border: rgba(255,255,255,0.06);
+      --accent: #00e5ff;
+      --accent-dim: rgba(0,229,255,0.08);
+      --accent-glow: rgba(0,229,255,0.15);
+      --text: #dde4ed;
+      --muted: #4a5568;
+      --green: #52e09b;
+      --green-dim: rgba(82,224,155,0.08);
+      --orange: #ffb347;
+      --orange-dim: rgba(255,179,71,0.08);
+      --mono: 'DM Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+      --display: 'Bebas Neue', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 3rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo { display: flex; align-items: baseline; gap: 0.5rem; }
+
+    .logo-text {
+      font-family: var(--display);
+      font-size: 2rem;
+      letter-spacing: 0.05em;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    .logo-tag {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 2px;
+    }
+
+    .header-right { display: flex; align-items: center; gap: 1rem; }
+
+    .header-badge {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      background: var(--accent-dim);
+      border: 1px solid rgba(0,229,255,0.2);
+      padding: 4px 12px;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pulse {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .btn-back {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 14px;
+      border-radius: 2px;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+
+    .btn-back:hover { color: var(--accent); border-color: rgba(0,229,255,0.2); }
+
+    /* ── PAGE TITLE ── */
+    .page-title {
+      font-family: var(--display);
+      font-size: clamp(2.5rem, 6vw, 4rem);
+      letter-spacing: 0.03em;
+      line-height: 1;
+      margin-bottom: 0.4rem;
+    }
+
+    .page-title span { color: var(--accent); }
+
+    .page-sub {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      margin-bottom: 2.5rem;
+    }
+
+    /* ── STAT CARDS ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .stat-card:hover { border-color: rgba(0,229,255,0.15); }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .stat-card.blue::before  { background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+    .stat-card.green::before { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+    .stat-card.orange::before{ background: linear-gradient(90deg, transparent, var(--orange), transparent); }
+    .stat-card.purple::before{ background: linear-gradient(90deg, transparent, #b388ff, transparent); }
+
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      margin-bottom: 0.6rem;
+    }
+
+    .stat-value {
+      font-family: var(--display);
+      font-size: 2.4rem;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      margin-bottom: 0.3rem;
+    }
+
+    .stat-card.blue  .stat-value { color: var(--accent); }
+    .stat-card.green .stat-value { color: var(--green); }
+    .stat-card.orange .stat-value { color: var(--orange); }
+    .stat-card.purple .stat-value { color: #b388ff; }
+
+    .stat-desc {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* ── SECTION LABEL ── */
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ── CHART CARDS ── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    @media (max-width: 650px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.5rem;
+    }
+
+    .chart-title {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      color: var(--text);
+      margin-bottom: 1.2rem;
+    }
+
+    .chart-wrap { position: relative; height: 220px; }
+
+    /* ── COMPARISON TABLE ── */
+    .compare-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .compare-title {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      color: var(--text);
+      margin-bottom: 1.2rem;
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .compare-table th {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-align: left;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .compare-table td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .compare-table tr:last-child td { border-bottom: none; }
+
+    .compare-table tr:hover td { background: var(--surface2); }
+
+    .tag-lstm {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--orange);
+      background: var(--orange-dim);
+      border: 1px solid rgba(255,179,71,0.2);
+      padding: 2px 8px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+
+    .tag-blip {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--green);
+      background: var(--green-dim);
+      border: 1px solid rgba(82,224,155,0.2);
+      padding: 2px 8px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+
+    /* ── RECENT TABLE ── */
+    .recent-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.5rem;
+    }
+
+    .recent-title {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      color: var(--text);
+      margin-bottom: 1.2rem;
+    }
+
+    .recent-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .recent-table th {
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-align: left;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .recent-table td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .recent-table tr:last-child td { border-bottom: none; }
+    .recent-table tr:hover td { background: var(--surface2); }
+
+    .caption-text { color: var(--text); }
+
+    .file-mono {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .empty-msg {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 2rem;
+      letter-spacing: 0.1em;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .wrapper > * { animation: fadeUp 0.4s ease both; }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-text">CAPTION<span>AI</span></div>
+      <div class="logo-tag">ANALYTICS</div>
+    </div>
+    <div class="header-right">
+      <a href="/" class="btn-back">← BACK</a>
+      <div class="header-badge">
+        <div class="pulse"></div>
+        LIVE DATA
+      </div>
+    </div>
+  </header>
+
+  <!-- Page Title -->
+  <div class="page-title">MODEL <span>ANALYTICS</span></div>
+  <div class="page-sub">LSTM TRAINING · BLIP PERFORMANCE · CAPTION HISTORY</div>
+
+  <!-- Stat Cards -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-label">TOTAL CAPTIONS</div>
+      <div class="stat-value">{{ total }}</div>
+      <div class="stat-desc">All-time generations</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">UNIQUE VIDEOS</div>
+      <div class="stat-value">{{ unique_videos }}</div>
+      <div class="stat-desc">Distinct files uploaded</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">LSTM FINAL LOSS</div>
+      <div class="stat-value">2.70</div>
+      <div class="stat-desc">After 30 epochs of training</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-label">BLIP BEAM WIDTH</div>
+      <div class="stat-value">5</div>
+      <div class="stat-desc">Beam search decoding</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="section-label">TRAINING & PERFORMANCE CHARTS</div>
+  <div class="charts-grid">
+
+    <!-- LSTM Loss Chart -->
+    <div class="chart-card">
+      <div class="chart-title">LSTM TRAINING LOSS OVER EPOCHS</div>
+      <div class="chart-wrap">
+        <canvas id="lossChart"></canvas>
+      </div>
+    </div>
+
+    <!-- LSTM vs BLIP bar chart -->
+    <div class="chart-card">
+      <div class="chart-title">LSTM VS BLIP — OUTPUT WORD COUNT</div>
+      <div class="chart-wrap">
+        <canvas id="compareChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- LSTM vs BLIP Comparison -->
+  <div class="compare-card">
+    <div class="compare-title">LSTM VS BLIP — CAPTION COMPARISON</div>
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th>VIDEO INPUT</th>
+          <th>LSTM OUTPUT</th>
+          <th>BLIP OUTPUT</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="file-mono">cooking_video.mp4</td>
+          <td>
+            <span class="tag-lstm">LSTM</span><br>
+            <span style="color:#ffb347">"tasting a"</span>
+          </td>
+          <td>
+            <span class="tag-blip">BLIP</span><br>
+            "a person is cutting vegetables on a cutting board"
+          </td>
+        </tr>
+        <tr>
+          <td class="file-mono">outdoor_video.mp4</td>
+          <td>
+            <span class="tag-lstm">LSTM</span><br>
+            <span style="color:#ffb347">"later enclosure an"</span>
+          </td>
+          <td>
+            <span class="tag-blip">BLIP</span><br>
+            "a man is riding a bicycle down a street"
+          </td>
+        </tr>
+        <tr>
+          <td class="file-mono">sports_clip.mp4</td>
+          <td>
+            <span class="tag-lstm">LSTM</span><br>
+            <span style="color:#ffb347">"playing the"</span>
+          </td>
+          <td>
+            <span class="tag-blip">BLIP</span><br>
+            "a group of people playing soccer on a field"
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Recent Captions -->
+  <div class="recent-card">
+    <div class="recent-title">RECENT CAPTION GENERATIONS</div>
+    {% if recent_all %}
+    <table class="recent-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>CAPTION</th>
+          <th>VIDEO FILE</th>
+          <th>DATE</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in recent_all %}
+        <tr>
+          <td class="file-mono">{{ forloop.counter }}</td>
+          <td class="caption-text">{{ item.caption }}</td>
+          <td class="file-mono">{{ item.video_name }}</td>
+          <td class="file-mono">{{ item.created_at|date:"d M, H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-msg">NO CAPTIONS GENERATED YET</div>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+  const chartDefaults = {
+    color: "#4a5568",
+    borderColor: "rgba(255,255,255,0.06)",
+  };
+
+  // ── LSTM Training Loss Chart ──
+  new Chart(document.getElementById("lossChart"), {
+    type: "line",
+    data: {
+      labels: ["Epoch 5", "Epoch 10", "Epoch 15", "Epoch 20", "Epoch 25", "Epoch 30"],
+      datasets: [{
+        label: "Training Loss",
+        data: [4.78, 4.34, 3.72, 3.18, 2.86, 2.70],
+        borderColor: "#00e5ff",
+        backgroundColor: "rgba(0,229,255,0.08)",
+        borderWidth: 2,
+        pointBackgroundColor: "#00e5ff",
+        pointRadius: 4,
+        tension: 0.4,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: "#4a5568", font: { family: "DM Mono", size: 10 } } }
+      },
+      scales: {
+        x: { ticks: { color: "#4a5568", font: { family: "DM Mono", size: 9 } }, grid: { color: "rgba(255,255,255,0.04)" } },
+        y: { ticks: { color: "#4a5568", font: { family: "DM Mono", size: 9 } }, grid: { color: "rgba(255,255,255,0.04)" } }
+      }
+    }
+  });
+
+  // ── LSTM vs BLIP Word Count Chart ──
+  new Chart(document.getElementById("compareChart"), {
+    type: "bar",
+    data: {
+      labels: ["Video 1", "Video 2", "Video 3"],
+      datasets: [
+        {
+          label: "LSTM (words)",
+          data: [2, 3, 2],
+          backgroundColor: "rgba(255,179,71,0.7)",
+          borderColor: "#ffb347",
+          borderWidth: 1,
+          borderRadius: 3,
+        },
+        {
+          label: "BLIP (words)",
+          data: [9, 10, 8],
+          backgroundColor: "rgba(82,224,155,0.7)",
+          borderColor: "#52e09b",
+          borderWidth: 1,
+          borderRadius: 3,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: "#4a5568", font: { family: "DM Mono", size: 10 } } }
+      },
+      scales: {
+        x: { ticks: { color: "#4a5568", font: { family: "DM Mono", size: 9 } }, grid: { color: "rgba(255,255,255,0.04)" } },
+        y: {
+          ticks: { color: "#4a5568", font: { family: "DM Mono", size: 9 } },
+          grid: { color: "rgba(255,255,255,0.04)" },
+          title: { display: true, text: "Word Count", color: "#4a5568", font: { family: "DM Mono", size: 9 } }
+        }
+      }
+    }
+  });
+</script>
+</body>
+</html>

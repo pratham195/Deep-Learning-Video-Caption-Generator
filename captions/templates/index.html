@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CaptionAI — Video Caption Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080a0e;
+      --surface: #0f1318;
+      --surface2: #151a21;
+      --border: rgba(255,255,255,0.06);
+      --accent: #00e5ff;
+      --accent-dim: rgba(0,229,255,0.08);
+      --accent-glow: rgba(0,229,255,0.15);
+      --text: #dde4ed;
+      --muted: #4a5568;
+      --mono: 'DM Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+      --display: 'Bebas Neue', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      top: -20%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 400px;
+      background: radial-gradient(ellipse, rgba(0,229,255,0.04) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo { display: flex; align-items: baseline; gap: 0.5rem; }
+
+    .logo-text {
+      font-family: var(--display);
+      font-size: 2rem;
+      letter-spacing: 0.05em;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    .logo-tag {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 2px;
+    }
+
+    .header-badge {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      background: var(--accent-dim);
+      border: 1px solid rgba(0,229,255,0.2);
+      padding: 4px 12px;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pulse {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .hero { text-align: center; margin-bottom: 3rem; }
+
+    .hero-title {
+      font-family: var(--display);
+      font-size: clamp(3rem, 8vw, 5.5rem);
+      letter-spacing: 0.03em;
+      line-height: 0.95;
+      margin-bottom: 1rem;
+    }
+
+    .hero-title .line2 { color: var(--accent); }
+
+    .hero-sub {
+      font-size: 0.95rem;
+      color: var(--muted);
+      max-width: 500px;
+      margin: 0 auto;
+      line-height: 1.6;
+      font-weight: 300;
+    }
+
+    .upload-section { margin-bottom: 2rem; }
+
+    .drop-zone {
+      border: 1px dashed rgba(0,229,255,0.25);
+      border-radius: 4px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      background: var(--surface);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .drop-zone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent-glow);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .drop-zone:hover::before,
+    .drop-zone.drag-over::before { opacity: 1; }
+
+    .drop-zone:hover,
+    .drop-zone.drag-over { border-color: var(--accent); }
+
+    .drop-icon { font-size: 2.5rem; margin-bottom: 1rem; display: block; filter: grayscale(0.3); }
+
+    .drop-title {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+
+    .drop-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      letter-spacing: 0.08em;
+    }
+
+    #file-input { display: none; }
+
+    .file-selected {
+      display: none;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1rem 1.5rem;
+      margin-top: 1rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .file-selected.show { display: flex; }
+
+    .file-info { display: flex; align-items: center; gap: 0.75rem; }
+    .file-icon { font-size: 1.2rem; }
+
+    .file-name { font-family: var(--mono); font-size: 0.8rem; color: var(--text); }
+    .file-size { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+
+    .btn-clear {
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: 1rem; padding: 4px; transition: color 0.2s;
+    }
+    .btn-clear:hover { color: #ff6b6b; }
+
+    .btn-generate {
+      width: 100%;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      letter-spacing: 0.2em;
+      padding: 1rem;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.2s;
+      margin-top: 1rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-generate:hover:not(:disabled) {
+      background: rgba(0,229,255,0.15);
+      box-shadow: 0 0 20px rgba(0,229,255,0.1);
+    }
+
+    .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .progress-wrap { display: none; margin-top: 1.5rem; }
+    .progress-wrap.show { display: block; }
+
+    .progress-steps { display: flex; flex-direction: column; gap: 0.5rem; }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      transition: color 0.3s;
+    }
+
+    .step.active { color: var(--accent); }
+    .step.done { color: #52e09b; }
+
+    .step-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+
+    .step.active .step-dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 1s infinite;
+    }
+
+    .step.done .step-dot { background: #52e09b; }
+
+    .result-box {
+      display: none;
+      background: var(--surface);
+      border: 1px solid rgba(0,229,255,0.2);
+      border-radius: 4px;
+      padding: 2rem;
+      margin-top: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .result-box::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    .result-box.show { display: block; animation: fadeUp 0.4s ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-label {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      margin-bottom: 1rem;
+    }
+
+    .result-caption {
+      font-family: var(--display);
+      font-size: 2rem;
+      letter-spacing: 0.05em;
+      line-height: 1.2;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+    }
+
+    .result-meta { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+    .meta-tag {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 2px;
+    }
+
+    .error-box {
+      display: none;
+      background: rgba(255,80,80,0.05);
+      border: 1px solid rgba(255,80,80,0.2);
+      border-radius: 4px;
+      padding: 1rem 1.5rem;
+      margin-top: 1rem;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #ff6b6b;
+    }
+
+    .error-box.show { display: block; }
+
+    .history-section {
+      margin-top: 4rem;
+      padding-top: 2rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-bottom: 1.5rem;
+    }
+
+    .history-list { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    .history-item:hover { border-color: rgba(0,229,255,0.15); }
+
+    .history-caption { font-size: 0.9rem; color: var(--text); font-weight: 400; }
+
+    .history-file {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .empty-history {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-align: center;
+      padding: 2rem;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-text">CAPTION<span>AI</span></div>
+      <div class="logo-tag">RNN MODEL</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:0.75rem;">
+      <a href="/analytics/" style="font-family:var(--mono); font-size:0.6rem; letter-spacing:0.15em; color:var(--muted); background:var(--surface); border:1px solid var(--border); padding:4px 12px; border-radius:2px; text-decoration:none; transition:all 0.2s;" onmouseover="this.style.color='var(--accent)';this.style.borderColor='rgba(0,229,255,0.2)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'">ANALYTICS →</a>
+      <div class="header-badge">
+        <div class="pulse"></div>
+        MODEL ACTIVE
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1 class="hero-title">
+      <div>UNDERSTAND</div>
+      <div class="line2">ANY VIDEO</div>
+    </h1>
+    <p class="hero-sub">
+      Upload a video and our RNN-based model will extract visual features
+      and generate a natural language caption automatically.
+    </p>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-section">
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <span class="drop-icon">🎬</span>
+      <div class="drop-title">DROP VIDEO HERE OR CLICK TO BROWSE</div>
+      <div class="drop-sub">MP4 · AVI · MOV · MKV — MAX 100MB</div>
+    </div>
+    <input type="file" id="file-input" accept=".mp4,.avi,.mov,.mkv" />
+
+    <div class="file-selected" id="file-selected">
+      <div class="file-info">
+        <span class="file-icon">🎥</span>
+        <div>
+          <div class="file-name" id="file-name">video.mp4</div>
+          <div class="file-size" id="file-size">0 MB</div>
+        </div>
+      </div>
+      <button class="btn-clear" onclick="clearFile()" title="Remove file">✕</button>
+    </div>
+
+    <button class="btn-generate" id="btn-generate" onclick="submitVideo()" disabled>
+      GENERATE CAPTION
+    </button>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-steps">
+      <div class="step" id="step-1"><div class="step-dot"></div> UPLOADING VIDEO</div>
+      <div class="step" id="step-2"><div class="step-dot"></div> EXTRACTING FRAMES</div>
+      <div class="step" id="step-3"><div class="step-dot"></div> CNN FEATURE EXTRACTION</div>
+      <div class="step" id="step-4"><div class="step-dot"></div> RUNNING RNN MODEL</div>
+      <div class="step" id="step-5"><div class="step-dot"></div> GENERATING CAPTION</div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="error-box"></div>
+
+  <!-- Result -->
+  <div class="result-box" id="result-box">
+    <div class="result-label">GENERATED CAPTION</div>
+    <div class="result-caption" id="result-caption"></div>
+    <div class="result-meta">
+      <span class="meta-tag" id="result-file"></span>
+      <span class="meta-tag">RNN + MOBILENETV2</span>
+      <span class="meta-tag" id="result-time"></span>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="section-label">RECENT CAPTIONS</div>
+    <!-- ↓ id added here -->
+    <div class="history-list" id="history-list">
+      {% if recent %}
+        {% for item in recent %}
+        <div class="history-item">
+          <div class="history-caption">{{ item.caption }}</div>
+          <div class="history-file">{{ item.video_name }} · {{ item.created_at|date:"d M, H:i" }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-history" id="empty-msg">NO CAPTIONS GENERATED YET</div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let selectedFile = null;
+
+  const dropZone = document.getElementById("drop-zone");
+  dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    const file = e.dataTransfer.files[0];
+    if (file) setFile(file);
+  });
+
+  document.getElementById("file-input").addEventListener("change", (e) => {
+    if (e.target.files[0]) setFile(e.target.files[0]);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    document.getElementById("file-name").textContent = file.name;
+    document.getElementById("file-size").textContent = (file.size / 1024 / 1024).toFixed(2) + " MB";
+    document.getElementById("file-selected").classList.add("show");
+    document.getElementById("btn-generate").disabled = false;
+    document.getElementById("result-box").classList.remove("show");
+    document.getElementById("error-box").classList.remove("show");
+  }
+
+  function clearFile() {
+    selectedFile = null;
+    document.getElementById("file-input").value = "";
+    document.getElementById("file-selected").classList.remove("show");
+    document.getElementById("btn-generate").disabled = true;
+  }
+
+  function setStep(n) {
+    for (let i = 1; i <= 5; i++) {
+      const el = document.getElementById(`step-${i}`);
+      el.classList.remove("active", "done");
+      if (i < n) el.classList.add("done");
+      if (i === n) el.classList.add("active");
+    }
+  }
+
+  // ── Prepend a new caption card to the Recent Captions list ──
+  function addToHistory(caption, videoName) {
+    const historyList = document.getElementById("history-list");
+
+    // Remove "NO CAPTIONS GENERATED YET" message if present
+    const emptyMsg = document.getElementById("empty-msg");
+    if (emptyMsg) emptyMsg.remove();
+
+    // Build date string like "31 Mar, 17:45"
+    const now = new Date();
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const dateStr =
+      now.getDate().toString().padStart(2, '0') + ' ' +
+      months[now.getMonth()] + ', ' +
+      now.getHours().toString().padStart(2, '0') + ':' +
+      now.getMinutes().toString().padStart(2, '0');
+
+    const item = document.createElement("div");
+    item.className = "history-item";
+    item.style.animation = "fadeUp 0.4s ease";
+    item.innerHTML = `
+      <div class="history-caption">${caption}</div>
+      <div class="history-file">${videoName} · ${dateStr}</div>
+    `;
+
+    // Insert at top so newest appears first
+    historyList.insertBefore(item, historyList.firstChild);
+
+    // Keep only 5 items max (same as Django recent query)
+    const items = historyList.querySelectorAll(".history-item");
+    if (items.length > 5) items[items.length - 1].remove();
+  }
+
+  async function submitVideo() {
+    if (!selectedFile) return;
+
+    const btn = document.getElementById("btn-generate");
+    const progressWrap = document.getElementById("progress-wrap");
+    const errorBox = document.getElementById("error-box");
+    const resultBox = document.getElementById("result-box");
+
+    btn.disabled = true;
+    btn.textContent = "PROCESSING...";
+    progressWrap.classList.add("show");
+    errorBox.classList.remove("show");
+    resultBox.classList.remove("show");
+
+    const startTime = Date.now();
+
+    setStep(1);
+    const formData = new FormData();
+    formData.append("video", selectedFile);
+
+    setTimeout(() => setStep(2), 1000);
+    setTimeout(() => setStep(3), 3000);
+    setTimeout(() => setStep(4), 6000);
+    setTimeout(() => setStep(5), 9000);
+
+    try {
+      const res = await fetch("/generate/", {
+        method: "POST",
+        body: formData,
+      });
+
+      // Mark all steps done
+      for (let i = 1; i <= 5; i++) {
+        const el = document.getElementById(`step-${i}`);
+        el.classList.add("done");
+        el.classList.remove("active");
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Something went wrong");
+
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+
+      // Show result box
+      document.getElementById("result-caption").textContent = data.caption;
+      document.getElementById("result-file").textContent = data.video_name;
+      document.getElementById("result-time").textContent = `${elapsed}s`;
+      resultBox.classList.add("show");
+
+      // ── Add BLIP caption to Recent Captions instantly ──
+      addToHistory(data.caption, data.video_name);
+
+    } catch (err) {
+      errorBox.textContent = "ERROR: " + err.message;
+      errorBox.classList.add("show");
+      progressWrap.classList.remove("show");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "GENERATE CAPTION";
+    }
+  }
+</script>
+</body>
+</html>

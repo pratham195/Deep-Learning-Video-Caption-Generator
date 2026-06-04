@@ -1,0 +1,25 @@
+﻿# Django
+db.sqlite3
+media/
+videos/
+youtubeclips/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+venv/
+env/
+
+# ML Models
+*.bin
+*.pt
+*.pth
+*.h5
+*.pkl
+
+# OS
+.DS_Store
+Thumbs.db
